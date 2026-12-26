@@ -24,6 +24,6 @@ Licences checked on 26 December 2026 from docs.overturemaps.org/attribution, reg
 ## Checks
 - 90 points labelled by eye (by Claude, from the same 10 m images, computed class hidden, points inside the earlier OpenStreetMap outlines): 17 wrong, 19% (95% range 12-28%). Water against not-water: 7 wrong.
 - 2021 water against ESA WorldCover: 93% of pixels agree, kappa 0.82.
-- Not done: high-resolution imagery check, site visit, radar check.
+- Not done: high-resolution imagery check, site visit, radar check and field check
 
 `lakes_results_osm_outlines.csv` keeps the first results, made with the OpenStreetMap outlines.
