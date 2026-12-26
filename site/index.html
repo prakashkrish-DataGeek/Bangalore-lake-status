@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en-IN"><head><meta charset="utf-8"><title>Bengaluru lakes water map</title>
+<meta name="claude:search" content="An interactive satellite map of Bengaluru's major lakes, showing how open water, green cover and bare bed changed each year from 2017 to 2026. Pick a lake, move the year slider and compare lakes in a table. Also a lake depletion map, water spread dashboard or lake atlas.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a1c);--ink:light-dark(#10282c,#e8f0ef);--mute:light-dark(#4f666a,#a3b7b8);--line:light-dark(#d3dedd,#2c3d40);--panel:light-dark(#fff,#152326);--deep:#0d3b45;--w:#1f6fd0;--g:#1e8a4a;--b:#eda100;--loss:#c4481c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Anek Latin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:700;text-wrap:balance}h1{font-size:clamp(28px,4vw,44px)}h2{font-size:clamp(24px,2.6vw,32px)}h3{font-size:20px}
+p{margin:0;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,52px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--deep);color:#fff}header .in{display:grid;gap:12px}header p{font-size:18px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding:12px max(4vw,16px);border-bottom:1px solid var(--line)}
+.tools label{display:grid;font-size:14px;color:var(--mute);gap:3px}
+select,input[type=search],button{font:500 16px "Anek Latin",system-ui,sans-serif;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:4px 12px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.views{display:flex;flex-wrap:wrap;gap:6px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px solid var(--line)}
+#mapbox{position:relative;height:min(78vh,760px);min-height:460px}#map{height:100%;background:#d9dfdc}
+#side{height:min(78vh,760px);min-height:460px;overflow:auto;padding:18px 20px;border-left:1px solid var(--line);background:var(--panel);display:grid;gap:14px;align-content:start}
+.leaflet-container{font:15px "Anek Latin",system-ui,sans-serif}
+.pale img.sat{filter:grayscale(.85) brightness(1.25) contrast(.75);opacity:.6}
+.key{position:absolute;left:10px;bottom:24px;z-index:500;background:var(--panel);color:var(--ink);padding:8px 12px;border-radius:6px;font-size:14px;display:grid;gap:3px;max-width:240px;box-shadow:0 1px 4px #0004}
+.key i,.dot{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:7px;vertical-align:-2px}
+.yr{position:absolute;right:10px;bottom:24px;left:270px;z-index:500;background:var(--panel);padding:6px 14px;border-radius:6px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 4px #0004}
+.yr output{font-weight:700;font-size:20px;min-width:92px}.yr input{flex:1;accent-color:var(--w);min-height:36px}
+.fig{display:flex;gap:18px;flex-wrap:wrap}.fig div{display:grid;font-size:14px;color:var(--mute);line-height:1.25}.fig b{font-size:30px;line-height:1.1;color:var(--ink)}
+.bars{display:grid;gap:3px}.bars button{all:unset;display:grid;grid-template-columns:74px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:14px;cursor:pointer;padding:2px 0;min-height:24px}
+.bars button:focus-visible{outline:3px solid var(--b)}.bars .on{font-weight:700}.bar{display:flex;gap:2px;height:15px}.bar i{display:block;height:100%}.bar i:last-child{border-radius:0 4px 4px 0}.bars span:last-child{text-align:right}
+.note{border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:15px}dl{display:grid;grid-template-columns:1fr auto;gap:5px 14px;margin:0;font-size:15px}dt{color:var(--mute)}dd{margin:0;text-align:right;font-weight:600}
+.credit{max-width:none;padding:8px max(4vw,16px);font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}.small{font-size:14px;color:var(--mute)}.list{display:grid;gap:0}.list button{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}.list button:focus-visible{outline:3px solid var(--b)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px 40px}.cols>div{display:grid;gap:8px;align-content:start}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{padding:0}th button{all:unset;cursor:pointer;padding:8px 10px;font-weight:600;color:var(--mute)}td button{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+ul{margin:0;padding-left:20px;display:grid;gap:6px;max-width:72ch}
+.tot{display:grid;gap:4px;max-width:900px}.tot .bars button{cursor:default}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#side{height:auto;min-height:0;border-left:0;border-top:1px solid var(--line)}#mapbox{height:66vh}.key{bottom:84px}.yr{left:10px}}
+@media(max-width:600px){table{font-size:13px}td:first-child,th:first-child{position:sticky;left:0;background:var(--bg);max-width:38vw;white-space:normal}}
+</style></head><body>
+<header class="band"><div class="in"><h1 id="title">Loading the lakes…</h1><p id="lead"></p></div></header>
+<div class="tools"><label for="find">Find a lake<select id="find"></select></label>
+<div class="views" role="group" aria-label="Map view" id="views"></div>
+<button id="full" aria-pressed="false">Full-colour satellite</button><button id="drains" aria-pressed="false">Drains</button></div>
+<main><div id="mapbox"><div id="map" class="pale"></div><div class="key" id="key"></div>
+<div class="yr"><output id="yo" for="year"></output><input id="year" type="range" min="0" max="10" value="9" aria-label="Year"></div></div>
+<aside id="side" aria-live="polite"></aside></main>
+<p class="credit">Lake outlines: KSRSAC, through OpenCity. Roads, drains, boundaries and lake names: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, Overture Maps. Images: contains modified Copernicus Sentinel data 2017–2026. <a href="#sources">All sources</a></p>
+<section class="band" id="s-find"><div class="in" style="display:grid;gap:26px"><h2 id="fh"></h2><div class="cols" id="finds"></div></div></section>
+<section class="band" id="s-tot" style="background:light-dark(#e6efee,#13262a)"><div class="in" style="display:grid;gap:14px"><h2 id="th"></h2><p id="tp"></p><div class="tot"><div class="bars" id="tot"></div></div></div></section>
+<section class="band" id="s-tab"><div class="in" style="display:grid;gap:14px"><h2>All lakes in the study</h2><p class="small">Select a heading to sort, or a lake to see it on the map. Change is in percentage points of the lake's area, average of 2024–2026 against 2017–2019.</p><div class="scroll"><table><thead id="hd"></thead><tbody id="tb"></tbody></table></div></div></section>
+<section class="band" style="background:var(--deep);color:#fff"><div class="in cols">
+<div><h2>What this cannot tell you</h2><ul>
+<li><b>Recharge is not assessed.</b> Usable geology and well-level data were not obtained.</li>
+<li><b>Proposed roads are not assessed.</b> The LakeLens team's permission is needed first.</li>
+<li><b>The lake outlines are not legal boundaries.</b> They are the state agency KSRSAC's land-use map, whose survey date is not given in the file. They often include the bund and banks, so no lake reaches 100% water.</li><li><b>Buildings inside an outline are not proof of encroachment.</b> The outline or the building may be mapped a few metres out.</li>
+<li><b>Green cover has three meanings:</b> floating weed, algal scum, or grass on a dry bed.</li>
+<li><b>This is change since 2017,</b> not the city's long decline.</li>
+<li>It is a screening of satellite images, not a legal survey. A building near a lake is not proof of illegality.</li></ul></div>
+<div><h2>How it was measured</h2><ul>
+<li>58 clear Sentinel-2 images, January to March, four to six a year. Each pixel is 10 m, and the middle value of the year is used.</li>
+<li>Open water is where the water indices are above zero, or both infrared bands are dark. Green cover is NDVI above 0.35. The rest is bare bed.</li>
+<li>Every change was repeated with stricter and looser limits. It is called a loss or gain only if all three agree on 10 points or more, and 2026 still shows it.</li>
+<li><b>Accuracy:</b> an AI assistant labelled 90 points by looking at the images, without seeing the computed class. At 17 of them the class was wrong (19%; likely range 12–28%). Most errors were between green cover and bare bed at the banks. Water against not-water was wrong at 7 of 90. The check used the same 10 m images, and no person has verified it on the ground. It was made before the KSRSAC outlines were adopted.</li>
+<li>For 2021, water agrees with ESA WorldCover on 93% of lake pixels.</li>
+<li>Upstream catchment is from the Copernicus 30 m terrain model and is approximate in a built-up city.</li></ul></div>
+<div id="sources"><h2>Sources</h2><ul>
+<li>Satellite images: contains modified Copernicus Sentinel data 2017–2026, from <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Sentinel-2 Cloud-Optimized GeoTIFFs</a></li>
+<li>Lake outlines: Karnataka State Remote Sensing Applications Centre (KSRSAC), through <a href="https://data.opencity.in/dataset/lakes-and-ponds-in-bengaluru-district">OpenCity</a>, matched and measured for this map</li>
+<li>Roads, drains, city boundaries, buildings and lake names: <a href="https://overturemaps.org/">Overture Maps Foundation</a>, December 2026. © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence</a>. Buildings also from Microsoft (same licence) and Google Open Buildings (CC BY 4.0)</li>
+<li>Buffer rule: <a href="https://dpal.karnataka.gov.in/uploads/media_to_upload1771657513.pdf">Karnataka Act 19 of 2026</a></li>
+<li>Rainfall: <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN daily</a>, Bengaluru station, added up by year</li>
+<li>Terrain: <a href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</a>, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under Copernicus by the European Union and ESA; all rights reserved</li>
+<li>Water seen since 1984: Source: EC JRC/Google. Pekel and others, <a href="https://doi.org/10.1038/nature20584">Nature 540, 418–422 (2016)</a></li>
+<li>Cross-check for 2021: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium (CC BY 4.0)</li>
+<li>Restoration notes: linked with each lake</li></ul><p>Data accessed and measured on 26 December 2026. None of these organisations has reviewed or endorsed this map.</p></div></div></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const ST={loss:['Lost open water','#c4481c'],gain:['Gained open water','#2a78d6'],works:['Under restoration','#eda100'],same:['Little change','#8b9a9c'],mixed:['Up and down','#8b9a9c'],none:['Little or no open water','#3a4446']};
+const sg=v=>{const n=Math.round(v);return(n>0?'+':n<0?'−':'')+Math.abs(n)},pct=v=>v>0&&v<.5?'under 1%':v.toFixed(0)+'%';
+const seq=(v,c)=>c[Math.max(0,[...c.keys()].filter(i=>v>=c[i][0]).pop()??0)][1];
+const BE=[[0,'#f3d9cd'],[1,'#e5a88f'],[3,'#d0704a'],[5,'#a83d14'],[8,'#6b2207']],CA=[[0,'#cfe3e6'],[10,'#8fbcc4'],[30,'#4d8f9b'],[75,'#1f6472'],[150,'#0d3b45']];
+Promise.all(['data.json','lakes.json','context.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw Error(f);return r.json()}))).then(([D,G,X])=>{
+const M=D.meta,A=D.lakes,by=Object.fromEntries(A.map(l=>[l.id,l])),YS=[...M.years,'late'],pilot=A.length===1;let view=pilot?'surface':'change',yi=9,sel=pilot?A[0].id:null,sk='chg',sd=1;
+const map=L.map('map',{zoomSnap:.25,minZoom:10,maxZoom:16.5,attributionControl:false});L.control.scale({imperial:false,position:'topright'}).addTo(map);
+const B=L.latLngBounds(M.img);map.setMaxBounds(B.pad(.25));Object.assign(map.createPane('cls').style,{zIndex:410,pointerEvents:'none'});
+const sat=L.imageOverlay('sat_2026.jpg',B,{className:'sat'}).addTo(map),cls=L.imageOverlay('cls_2026.png',B,{pane:'cls'});
+L.geoJSON(X.corps,{interactive:false,style:{color:'#0d3b45',weight:1.5,fill:false,dashArray:'5 4'}}).addTo(map);
+L.geoJSON(X.roads,{interactive:false,style:f=>({color:'#fff',weight:f.properties.k?1.5:3,opacity:.9})}).addTo(map);
+const dr=L.geoJSON(X.drains,{interactive:false,style:{color:'#1f8fa0',weight:1.3}});
+const poly=L.geoJSON(G,{onEachFeature:(f,y)=>{y.on('click',()=>pick(f.properties.id));y.bindTooltip(()=>{const l=by[f.properties.id];return `<b>${e(l.name)}</b><br>${tip(l)}`},{sticky:true})}}).addTo(map);
+const circ=L.layerGroup().addTo(map);
+const tip=l=>view==='surface'?`Open water ${pct(cur(l)[0])}, green cover ${pct(cur(l)[1])}`:view==='belt'?`${l.bpct}% of the 30 m belt is under buildings`:view==='catch'?`Upstream catchment ${l.catch} sq km`:`${ST[l.status][0]}: ${sg(l.chg)} points`;
+const cur=l=>yi>9?l.late:l.y[yi],col=l=>view==='belt'?seq(l.bpct,BE):view==='catch'?seq(l.catch,CA):ST[l.status][1];
+const yl=i=>i>9?'23 Nov 2026':'Jan–Mar '+M.years[i];
+const V=[['change','Change since 2017'],['surface','Surface by year'],['belt','Buildings near the lake'],['catch','Upstream catchment']];
+$('views').innerHTML=V.map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('');
+$('views').onclick=q=>{const v=q.target.dataset.v;if(v){view=v;draw()}};
+$('find').innerHTML='<option value="">All lakes</option>'+[...A].sort((a,b)=>a.name.localeCompare(b.name)).map(l=>`<option value="${l.id}">${e(l.name)}</option>`).join('');
+$('find').onchange=q=>pick(q.target.value===''?null:+q.target.value);
+$('year').oninput=q=>{yi=+q.target.value;view='surface';draw()};
+$('full').onclick=()=>{const on=$('map').classList.toggle('pale');$('full').setAttribute('aria-pressed',!on)};
+$('drains').onclick=()=>{const on=!map.hasLayer(dr);on?dr.addTo(map):dr.remove();$('drains').setAttribute('aria-pressed',on)};
+function pick(i){sel=i;$('find').value=i??'';if(i==null)home();else{const b=by[i].box;map.flyToBounds([[b[1],b[0]],[b[3],b[2]]],{padding:[50,60],maxZoom:15.5,duration:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.8});if(view!=='surface'){view='surface'}}draw();$('side').scrollTop=0}
+function home(){const q=L.latLngBounds(A.flatMap(l=>[[l.box[1],l.box[0]],[l.box[3],l.box[2]]]));map.fitBounds(q,{paddingTopLeft:[16,16],paddingBottomRight:[16,100]})}
+const bars=(rows,on)=>rows.map((r,i)=>`<button data-y="${i}" class="${i===on?'on':''}" title="${e(r[0])}: open water ${r[1][0].toFixed(0)}%, green cover ${r[1][1].toFixed(0)}%, bare bed ${r[1][2].toFixed(0)}%"><span>${e(r[0])}</span><span class="bar">${['--w','--g','--b'].map((c,k)=>r[1][k]>.4?`<i style="width:${r[1][k]}%;background:var(${c})"></i>`:'').join('')}</span><span>${r[1][0].toFixed(0)}%</span></button>`).join('');
+const legend='<p class="small"><i class="dot" style="background:var(--w)"></i>Open water &nbsp;<i class="dot" style="background:var(--g)"></i>Green cover &nbsp;<i class="dot" style="background:var(--b)"></i>Bare bed</p>';
+function side(){
+ if(sel==null){const S=A.filter(l=>l.short).sort((a,b)=>a.chg-b.chg),O=A.filter(l=>l.status==='loss'&&!l.short).sort((a,b)=>a.chg-b.chg),N=A.filter(l=>l.status==='none'),W=A.filter(l=>l.status==='works');
+  const li=(q,t)=>`<div class="list">${q.map(l=>`<button data-l="${l.id}"><span>${e(l.name)}</span><b>${t(l)}</b></button>`).join('')}</div>`;
+  $('side').innerHTML=`<h2>Look at these first</h2><p class="small">Major lakes that lost open water and are also in the upper half for size and upstream catchment. The change is in points of lake area since 2017–2019. The second figure is how often the lake stayed on this list in 500 tests with other weights, limits and years.</p>${li(S,l=>sg(l.chg)+' · '+l.stay+'%')}<h3>Also lost open water</h3>${li(O,l=>sg(l.chg))}<h3>Little or no open water, January to March</h3>${li(N,l=>pct(l.late[0])+' in Nov 2026')}<h3>Under restoration, so not ranked</h3>${li(W,l=>sg(l.chg))}`;return}
+ const l=by[sel],s=ST[l.status];
+ $('side').innerHTML=`<div><h2>${e(l.name)}</h2><p class="small">${e(l.corp)} corporation · ${l.ac.toFixed(0)} acres in the KSRSAC map${l.off?`, ${l.off} as reported`:''}</p></div>
+ <p><i class="dot" style="background:${s[1]}"></i><b>${s[0]}</b></p>${l.works[0]?`<p class="note">${e(l.works[0])} <a href="${e(l.works[1])}">Source</a></p>`:''}
+ <div class="fig"><div><b>${sg(l.chg)}</b>points of open water<br>since 2017–2019</div><div><b>${pct(l.y[9][0])}</b>open water in<br>early 2026</div><div><b>${pct(l.late[0])}</b>open water on<br>23 November 2026</div></div>
+ <div><h3>Lake surface each year</h3>${legend}<div class="bars">${bars([...M.years.map((y,i)=>[y,l.y[i]]),['Nov 2026',l.late]],yi)}</div><p class="small">January to March, except the last bar. The figure at the right is open water.</p></div>
+ <dl><dt>Range of change with other limits</dt><dd>${sg(l.rng[0])} to ${sg(l.rng[1])}</dd><dt>Buffer under the 2026 Act</dt><dd>${l.buf} m</dd><dt>Belt no longer protected</dt><dd>${l.lostbuf?l.lostbuf.toFixed(1)+' ha':'None'}</dd><dt>Buildings touching the old 30 m belt</dt><dd>${l.bn}</dd><dt>Share of that belt under buildings</dt><dd>${l.bpct}%</dd><dt>If the outline is 10 m out</dt><dd>${l.brng[0]}–${l.brng[1]}%</dd><dt>Buildings inside the outline, over 10 m from its edge</dt><dd>${l.inn?l.inn+' ('+(l.inha*1e4).toFixed(0)+' sq m)':'None'}</dd><dt>Upstream catchment</dt><dd>${l.catch} sq km</dd><dt>Area where water was seen at least once, 1984–2021</dt><dd>${l.jrc.ever}%</dd>${l.short?`<dt>Stays on the shortlist</dt><dd>${l.stay}% of 500 tests</dd>`:''}<dt>Recharge, proposed roads</dt><dd>Not assessed</dd></dl>${pilot?'':'<button id="back">Back to all lakes</button>'}`;
+ if($('back'))$('back').onclick=()=>pick(null)}
+$('side').onclick=q=>{const y=q.target.closest('[data-y]'),l=q.target.closest('[data-l]');if(y){yi=+y.dataset.y;view='surface';draw()}else if(l)pick(+l.dataset.l)};
+function draw(){
+ const f=view==='surface',y=YS[f?yi:9];sat.setUrl(`sat_${y}.jpg`);if(f){cls.setUrl(`cls_${y}.png`);cls.addTo(map)}else cls.remove();
+ $('year').value=yi;$('yo').textContent=yl(f?yi:9);document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+ poly.setStyle(q=>{const l=by[q.properties.id];return f?{color:l.id===sel?'#fff':'#0d3b45',weight:l.id===sel?3:1,fillOpacity:0,fill:true}:{color:'#0d3b45',weight:1,fillColor:col(l),fillOpacity:.95}});
+ circ.clearLayers();if(view==='change')A.filter(l=>Math.abs(l.ha)>=1).forEach(l=>L.circleMarker([l.lat,l.lon],{radius:4+Math.sqrt(Math.abs(l.ha))*4,color:'#fff',weight:2,fillColor:col(l),fillOpacity:.72,interactive:true}).bindTooltip(`<b>${e(l.name)}</b><br>${ST[l.status][0]}<br>${sg(l.ha)} hectares of open water`).on('click',()=>pick(l.id)).addTo(circ));
+ const it=(c,t)=>`<span><i style="background:${c}"></i>${t}</span>`,sc=(c,u)=>c.map((x,i)=>it(x[1],i<c.length-1?`${x[0]} to ${c[i+1][0]} ${u}`:`${x[0]} ${u} and above`)).join('');
+ $('key').innerHTML=f?it('#1f6fd0','Open water')+it('#1e8a4a','Green cover: weed, algae or grass')+it('#eda100','Bare bed'):view==='belt'?'<b>30 m belt under buildings</b>'+sc(BE,'%'):view==='catch'?'<b>Land draining to the lake</b>'+sc(CA,'sq km'):[['loss'],['gain'],['works'],['same','Little change, or up and down'],['none','Little or no open water']].map(k=>it(ST[k[0]][1],k[1]||ST[k[0]][0])).join('')+'<span>Circle size: hectares changed</span>';side()}
+const n=k=>A.filter(l=>l.status===k).length,wd=v=>['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'][v]||v;
+if(pilot){const l=A[0];$('title').textContent='Bellandur has lost about half its open water since 2017, during a long restoration';$('lead').textContent='Draft with one lake, to test the method. Move the year slider to see the lake drained, regrown with green cover and still part-filled.';
+ $('fh').textContent='What the draft shows';$('finds').innerHTML=`<div><h3>Open water fell from about ${((l.y[0][0]+l.y[1][0]+l.y[2][0])/3).toFixed(0)}% to ${((l.y[7][0]+l.y[8][0]+l.y[9][0])/3).toFixed(0)}% of the lake</h3><p>The fall is about ${Math.abs(l.ha).toFixed(0)} hectares, comparing 2024–2026 with 2017–2019. The inflow was diverted for desilting, so this is not counted as natural loss.</p></div><div><h3>Green cover was the main surface even before the works</h3><p>It covered 64–71% of the lake in 2017–2019, so a simple water-or-not map would mislead.</p></div>`;$('s-tot').hidden=$('s-tab').hidden=true}
+else{$('title').textContent=`${wd(n('loss'))} of Bengaluru's ${A.length} major lakes have lost open water since 2017; ${n('gain')} have gained`;
+ $('lead').textContent=`Another ${n('works')} are drained or under restoration, and ${n('none')} have had little or no open water in the years compared. Major means 25 acres or more in the KSRSAC map, inside the five city corporations. The rest show no lasting change.`;
+ const z=k=>A.find(l=>l.name.startsWith(k)),av=(l,a)=>((l.y[a][0]+l.y[a+1][0]+l.y[a+2][0])/3).toFixed(0);
+ const hu=z('Hulimavu'),na=z('Narasapp'),ka=z('Kalkere'),ma=z('Madiwala'),do_=z('Doddabomm'),sa=z('Sarakki'),ho=z('Hoodi');
+ $('fh').textContent='What stands out';$('finds').innerHTML=[
+ [`Hulimavu is the clearest loss among the larger lakes`,`Open water fell from ${av(hu,0)}% to ${av(hu,7)}% of the lake. It has been near zero since 2023. The surface is now mostly green cover, with bare bed at the edges in early 2026.`],
+ [`Kalkere changed quickly`,`It was ${ka.y[7][0].toFixed(0)}% open water in early 2024, ${ka.y[8][0].toFixed(0)}% in 2025 and ${ka.y[9][0].toFixed(0)}% in 2026. By 23 November 2026 green cover had closed over it.`],
+ [`Madiwala is being covered from the south`,`Open water was ${ma.y[7][0].toFixed(0)}% in early 2024, ${ma.y[9][0].toFixed(0)}% in early 2026 and ${ma.late[0].toFixed(0)}% on 23 November 2026.`],
+ [`Narasappanahalli and Hoodi went from open water to almost none`,`Narasappanahalli averaged ${av(na,0)}% open water in 2017–2019 and has had almost none since 2021. Hoodi averaged ${av(ho,0)}% and had none in early 2024 and early 2026.`],
+ [`Two lakes filled and stayed full`,`Sarakki rose from ${av(sa,0)}% to ${av(sa,7)}% open water and Doddabommasandra from ${av(do_,0)}% to ${av(do_,7)}%. Both have stayed high for at least three years.`],
+ [`The largest falls in hectares are partly deliberate`,`Bellandur lost about ${Math.abs(z('Bellandur').ha).toFixed(0)} hectares of open water while its inflow was diverted for desilting. Ranking it as natural loss would mislead.`]].map(q=>`<div><h3>${e(q[0])}</h3><p>${e(q[1])}</p></div>`).join('');
+ const T=M.ha.map((h,i)=>{const s=h[0]+h[1]+h[2];return[M.years[i],h.map(v=>100*v/s)]});
+ $('th').textContent=`Open water across all ${A.length} lakes fell to its lowest in 2020 and has since recovered`;$('tp').textContent=`It was ${M.ha[0][0]} hectares in early 2017, ${Math.min(...M.ha.map(h=>h[0]))} at its lowest and ${M.ha[9][0]} in early 2026, out of ${M.ha[0].reduce((a,b)=>a+b)}. Rain in the year before each reading is shown beside the year; 2025 rainfall was not available.`;
+ $('tot').innerHTML=legend+bars(T,-1).replace(/grid-template/g,'');[...$('tot').querySelectorAll('button')].forEach((b,i)=>{b.style.gridTemplateColumns='150px minmax(0,1fr) 62px';b.children[0].textContent=M.years[i]+(M.rain[M.years[i]]?` · ${M.rain[M.years[i]]} mm`:' · no data');b.children[2].textContent=M.ha[i][0]+' ha';b.tabIndex=-1})}
+const H=[['name','Lake'],['status','Status'],['ac','Acres'],['chg','Change'],['ha','Hectares'],['w26','Water 2026'],['nov','Water Nov 2026'],['bpct','Belt built'],['catch','Catchment sq km']];const val=(l,k)=>k==='w26'?l.y[9][0]:k==='nov'?l.late[0]:k==='status'?ST[l.status][0]:l[k];
+function table(){$('hd').innerHTML='<tr>'+H.map(h=>`<th scope="col" aria-sort="${sk===h[0]?(sd>0?'ascending':'descending'):'none'}"><button data-k="${h[0]}">${h[1]}${sk===h[0]?(sd>0?' ↑':' ↓'):''}</button></th>`).join('')+'</tr>';
+ $('tb').innerHTML=[...A].sort((a,b)=>{const p=val(a,sk),q=val(b,sk);return sd*(typeof p==='string'?p.localeCompare(q):p-q)}).map(l=>`<tr><td><button data-l="${l.id}">${e(l.name)}</button></td><td><i class="dot" style="background:${ST[l.status][1]}"></i>${ST[l.status][0]}</td><td>${l.ac.toFixed(0)}</td><td>${sg(l.chg)}</td><td>${sg(l.ha)}</td><td>${pct(l.y[9][0])}</td><td>${pct(l.late[0])}</td><td>${l.bpct}%</td><td>${l.catch}</td></tr>`).join('')}
+$('hd').onclick=q=>{const k=q.target.dataset.k;if(k){sd=sk===k?-sd:(k==='name'||k==='chg'||k==='status'?1:-1);sk=k;table()}};
+$('tb').onclick=q=>{const b=q.target.closest('[data-l]');if(b){pick(+b.dataset.l);$('mapbox').scrollIntoView()}};
+table();home();if(pilot)map.setZoom(map.getZoom());draw();
+}).catch(x=>{$('title').textContent='The map data did not load';$('lead').textContent='Please reload the page. '+x.message});
+}</script></body></html>
